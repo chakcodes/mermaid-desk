@@ -1,7 +1,7 @@
 {
   "name": "mermaid-desk",
   "productName": "Mermaid Desk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local Mermaid diagram editor",
   "private": true,
   "license": "MIT",
@@ -14,7 +14,7 @@
     "check": "tsc --noEmit",
     "start": "npm run build && electron .",
     "test": "npm run build && node --test desktop/*.test.cjs tests/*.test.mjs harmony/tests/*.test.mjs",
-    "test:ui": "node tests/ui.mjs",
+    "test:ui": "node tests/ui.mjs && node tests/diagram.mjs",
     "test:desktop": "node tests/desktop.mjs",
     "test:stability": "node tests/edit-stability.mjs",
     "package": "npm run build && node scripts/package.mjs"

@@ -76,6 +76,47 @@ test('external modifications require confirmation before an atomic replacement',
   assert.equal(await fs.readFile(a, 'utf8'), diagram)
 })
 
+test('a writable directory does not allow replacement of a read-only file', async (t) => {
+  const { doc, dialogs, a, b } = await editor(t)
+  await doc.open(a)
+  doc.dirty = true
+  await fs.chmod(a, 0o444)
+  try {
+    await assert.rejects(doc.save({ data: 'edited' }), /只读/)
+    assert.equal(doc.dirty, true)
+    assert.equal(doc.file, a)
+    dialogs.save = () => b
+    assert.equal((await doc.save({ data: 'edited', saveAs: true })).ok, true)
+    assert.equal(await fs.readFile(b, 'utf8'), 'edited')
+    dialogs.save = () => a
+    await assert.rejects(doc.export({ format: 'mmd', data: 'copy' }), /只读/)
+    assert.equal(await fs.readFile(a, 'utf8'), '\ufeff' + diagram)
+  } finally {
+    await fs.chmod(a, 0o644)
+  }
+})
+
+test('aliases cannot overwrite the current document as a copy or bypass change detection', async (t) => {
+  const { doc, dialogs, a } = await editor(t)
+  const alias = a.replace(/\.mmd$/, '.MMD')
+  // A hard link exercises the same identity check on case-sensitive filesystems.
+  try {
+    await fs.link(a, alias)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+  }
+  await doc.open(a)
+  doc.dirty = true
+  dialogs.save = () => alias
+  await assert.rejects(doc.export({ format: 'mmd', data: 'local change' }), /当前文档/)
+  assert.equal(await fs.readFile(a, 'utf8'), '\ufeff' + diagram)
+  await fs.writeFile(a, 'external change')
+  assert.deepEqual(await doc.save({ saveAs: true, data: 'local change' }), canceled)
+  assert.equal(await fs.readFile(alias, 'utf8'), 'external change')
+  assert.equal(doc.file, a)
+  assert.equal(doc.dirty, true)
+})
+
 test('SVG and PNG exports preserve active document and reject invalid formats', async (t) => {
   const { doc, dialogs, a, root } = await editor(t)
   await doc.open(a)

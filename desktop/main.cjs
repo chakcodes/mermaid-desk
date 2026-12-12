@@ -19,6 +19,7 @@ protocol.registerSchemesAsPrivileged([
 
 let window
 let files
+let documentId = 0
 let displayName
 let ready = false
 let busy = false
@@ -83,6 +84,8 @@ async function perform(msg, requestedFile) {
         reply = await files.open(requestedFile)
         break
       case 'save':
+        // A stale renderer must never save its contents to a newly bound file.
+        if (msg.documentId !== documentId) throw new Error('当前文档已切换，请核对文件后再保存。')
         reply = await files.save(msg)
         break
       case 'export':
@@ -96,7 +99,10 @@ async function perform(msg, requestedFile) {
       default:
         throw new Error('不支持此操作。')
     }
-    if (reply.ok) updateTitle(reply.name || '')
+    if (reply.ok) {
+      reply.documentId = ++documentId
+      updateTitle(reply.name || '')
+    }
     return reply
   } finally {
     busy = false
@@ -127,10 +133,12 @@ ipcMain.handle('editor:request', async (event, json) => {
         setImmediate(flush)
         break
       case 'dirty':
+        if (msg.documentId !== documentId) break
         files.dirty = msg.dirty === true
         updateTitle()
         break
       case 'title':
+        if (msg.documentId !== documentId) break
         updateTitle(typeof msg.name === 'string' ? msg.name : '')
         break
       default:
@@ -170,6 +178,7 @@ async function flush() {
 
 function createWindow() {
   files = new DocumentFiles(dialogs)
+  documentId = 0
   displayName = ''
   ready = false
   window = new BrowserWindow({

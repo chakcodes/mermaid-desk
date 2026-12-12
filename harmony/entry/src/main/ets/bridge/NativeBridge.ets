@@ -37,8 +37,24 @@ async function readDocument(uri: string): Promise<string> {
 }
 
 async function writeDocument(uri: string, bytes: Uint8Array): Promise<void> {
+  // The picker grants a single URI. We cannot assume permission to create
+  // and atomically rename a sibling, so only write to an empty target.
+  let file: fs.File;
   try {
-    const file = await fs.open(uri, fs.OpenMode.READ_WRITE);
+    file = await fs.open(uri, fs.OpenMode.READ_WRITE);
+  } catch {
+    throw new Error('无法打开保存位置，请另选文件');
+  }
+  try {
+    let size: number;
+    try {
+      size = (await fs.stat(file.fd)).size;
+    } catch {
+      throw new Error('无法确认目标文件是否为空，请另选文件');
+    }
+    if (size !== 0) {
+      throw new Error('目标文件已有内容，请换一个新文件名保存');
+    }
     try {
       let position = 0;
       while (position < bytes.length) {
@@ -49,12 +65,21 @@ async function writeDocument(uri: string, bytes: Uint8Array): Promise<void> {
         }
         position += count;
       }
-      await fs.truncate(file.fd, bytes.length);
-    } finally {
-      await fs.close(file);
+      await fs.fsync(file.fd);
+    } catch {
+      try {
+        await fs.truncate(file.fd, 0);
+      } catch {
+        throw new Error('写入失败，目标文件可能不完整，请另存为新文件');
+      }
+      throw new Error('写入文件失败，请检查可用空间并重试');
     }
-  } catch {
-    throw new Error('写入文件失败，请检查可用空间并重试');
+  } finally {
+    try {
+      await fs.close(file);
+    } catch {
+      throw new Error('未能确认保存结果，请检查文件并另存');
+    }
   }
 }
 
@@ -167,11 +192,17 @@ export class NativeBridge {
     }
     const options = new picker.DocumentSaveOptions();
     options.newFileNames = [safeName(request.name ?? 'diagram', format)];
+    options.fileSuffixChoices = format === 'mmd' ?
+      ['Mermaid|.mmd', 'Mermaid|.mermaid', 'Text|.txt'] : [format.toUpperCase() + '|.' + format];
     const results = await new picker.DocumentViewPicker(this.getHost()).save(options);
     if (!results.length) {
       return { id: id, ok: false, canceled: true };
     }
+    const name = fileName(results[0]);
+    if (format === 'mmd' ? !/\.(mmd|mermaid|txt)$/i.test(name) : !name.toLowerCase().endsWith('.' + format)) {
+      throw new Error('请使用 .' + format + ' 扩展名另存文件');
+    }
     await writeDocument(results[0], bytes);
-    return { id: id, ok: true, name: fileName(results[0]) };
+    return { id: id, ok: true, name: name };
   }
 }

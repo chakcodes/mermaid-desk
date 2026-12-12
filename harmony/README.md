@@ -24,6 +24,7 @@ bash harmony/build.sh
 
 - ArkWeb 采用[华为本地资源拦截方案](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/web-cross-origin/)。`https://mermaid-desk.invalid/index.html` 是虚拟入口，四项资源直接从 HAP 读取，无需 DNS、外部服务器或历史缓存。
 - JS 桥仅允许编辑器入口请求打开、保存、导出及复制图片。文件选择器返回的 URI 只在应用侧使用。每次保存都由系统选择器确认位置。可打开 UTF-8 的 `.mmd`、`.mermaid` 和 `.txt`，文档上限为 16 MiB。图片经系统剪贴板仅在本机复制。
+- 保存或导出时请选择新文件名。应用先检查系统返回的文件扩展名，只向空文件写入。目标已有内容时会请你换名，避免覆盖原件。写入或同步失败后会尝试将目标恢复为空文件。如果收到文件可能不完整的提示，请保留当前文档并另存。
 - Web 页面处理草稿、历史记录及渲染。未接入远程备份。
 
 ## 检验
@@ -35,7 +36,7 @@ node --test harmony/tests/bridge.test.mjs
 node harmony/tests/host.mjs
 ```
 
-第一项对实际 ArkTS 桥逻辑做转译测试，覆盖 URL 限制、短读写、取消、异常、文件名及图片复制。第二项把 HAP 中的资源加载到离线触屏模式的 Chromium，使用内存文件和剪贴板验证中文编辑、预览、保存、SVG 与 PNG 导出和许可证查看。系统选择器、真实剪贴板、原生确认弹窗、软键盘及 ArkWeb 的兼容性仍需设备或系统模拟器验证。
+第一项对实际 ArkTS 桥逻辑做转译测试，覆盖 URL 限制、短读写、取消、非空文件保护、写入失败清理、后缀校验及图片复制。第二项把 HAP 中的资源加载到离线触屏模式的 Chromium，使用内存文件和剪贴板验证中文编辑、CRLF 文档粘贴多行 LF 文本、预览、保存、SVG 与 PNG 导出和许可证查看。系统选择器、真实剪贴板、原生确认弹窗、软键盘及 ArkWeb 的兼容性仍需设备或系统模拟器验证。
 
 ## 已有设备的启动检查（待验）
 

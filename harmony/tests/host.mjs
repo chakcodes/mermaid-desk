@@ -48,7 +48,7 @@ try {
   const rendered = async () => page.waitForFunction(() => document.querySelector('#state').textContent==='渲染成功')
   const toast = async text => page.locator('#toast').filter({hasText:text}).waitFor({state:'visible'})
   await rendered()
-  const doc = 'flowchart TD\n A[离线作图] --> B[本地保存]'
+  const doc = 'flowchart TD\r\n A[离线作图] --> B[本地保存]'
   device.content = Buffer.from(doc)
   await tap('open')
   await page.locator('.cm-content').filter({hasText:'离线作图'}).waitFor()
@@ -57,17 +57,28 @@ try {
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.insertText('\n B --> C[导出图表]')
   await page.locator('#dirty').waitFor({state:'visible'})
+  // Simulate an LF clipboard on a CRLF document without using the system clipboard.
+  await page.locator('.cm-content').evaluate(el => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '\n C --> D\n D --> E')
+    el.dispatchEvent(new ClipboardEvent('paste', { bubbles:true, cancelable:true, clipboardData }))
+  })
+  await page.waitForFunction(() => document.querySelectorAll('.cm-line').length === 5)
+  assert.match(await page.locator('#counts').textContent(), /^5 行/)
   await rendered()
+  device.content = Buffer.alloc(0)
   await tap('save')
   await toast('已保存')
-  assert.equal(device.content.toString('utf8'), doc+'\n B --> C[导出图表]')
+  assert.equal(device.content.toString('utf8'), doc+'\r\n B --> C[导出图表]\r\n C --> D\r\n D --> E')
   await tap('phoneView')
   await page.locator('#drawing svg').first().waitFor()
   assert.match(await page.locator('#drawing').textContent(), /导出图表/)
   for(const format of ['svg','png']) {
+    device.saved = ['file:///documents/renamed.' + format]
+    device.content = Buffer.alloc(0)
     await tap('export')
     await tap(format)
-    await toast('.'+format)
+    await toast('renamed.'+format)
     if (format==='png') assert.equal(device.content.toString('hex', 0, 8),'89504e470d0a1a0a')
     else assert.match(device.content.toString('utf8'), /离线作图/)
   }

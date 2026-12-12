@@ -20,7 +20,7 @@ export function setup() {
   const device = {
     selected: ['file:///documents/%E5%9B%BE.mmd'],
     saved: ['file:///documents/export.mmd'],
-    content: Buffer.alloc(0), opens: 0, closes: 0,
+    content: Buffer.alloc(0), opens: 0, closes: 0, syncs: 0,
     async open(uri) { this.opens++; this.lastURI = uri; return { fd: 3 } },
     async close() { this.closes++ },
     async stat() { return { size: this.content.length } },
@@ -35,11 +35,16 @@ export function setup() {
       return count
     },
     async truncate(_, size) { this.content = this.content.subarray(0, size) },
+    async fsync() { this.syncs++ },
     OpenMode: { READ_ONLY: 0, READ_WRITE: 1 }
   }
   class Picker {
     async select() { return device.selected }
-    async save(options) { device.name = options.newFileNames[0]; return device.saved }
+    async save(options) {
+      device.name = options.newFileNames[0]
+      device.choices = Array.from(options.fileSuffixChoices)
+      return device.saved
+    }
   }
   const modules = {
     '@kit.CoreFileKit': {

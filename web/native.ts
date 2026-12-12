@@ -9,6 +9,7 @@ interface Payload {
 interface Reply {
   id: string
   ok: boolean
+  documentId?: number
   canceled?: boolean
   error?: string
   name?: string
@@ -28,22 +29,33 @@ window.addEventListener('mermaid-reply', (event) => {
   window.__mermaidReply(JSON.parse((event as CustomEvent).detail))
 })
 let serial = 0
+let documentId = 0
+export function bindDocument(reply: Pick<Reply, 'ok' | 'documentId'>) {
+  if (desktop && reply.ok && reply.documentId !== undefined) documentId = reply.documentId
+}
 export function send(action: Action, payload: Payload = {}): Promise<Reply> {
   const id = String(++serial)
   return new Promise((resolve, reject) => {
     if (!host) return reject(Error('无法连接到客户端'))
-    const timer = setTimeout(() => {
-      pending.delete(id)
-      reject(Error('文件操作超时，请重试'))
-    }, 300000)
+    // Electron's picker can stay open indefinitely. Never ignore its eventual
+    // reply after the main process has changed the active file.
+    const timer = desktop
+      ? undefined
+      : setTimeout(() => {
+          pending.delete(id)
+          reject(Error('文件操作超时，请重试'))
+        }, 300000)
     pending.set(id, (reply) => {
       clearTimeout(timer)
       pending.delete(id)
+      bindDocument(reply)
       if (reply.ok || reply.canceled) resolve(reply)
       else reject(Error(reply.error || '文件操作失败'))
     })
     try {
-      host.postMessage(JSON.stringify({ id, action, ...payload }))
+      host.postMessage(
+        JSON.stringify({ id, action, documentId: desktop ? documentId : undefined, ...payload })
+      )
     } catch (error) {
       pending.delete(id)
       clearTimeout(timer)
@@ -52,7 +64,7 @@ export function send(action: Action, payload: Payload = {}): Promise<Reply> {
   })
 }
 export function notify(action: 'dirty' | 'ready' | 'title', payload: Payload = {}) {
-  if (desktop) host!.postMessage(JSON.stringify({ id: String(++serial), action, ...payload }))
+  if (desktop) host!.postMessage(JSON.stringify({ id: String(++serial), action, documentId, ...payload }))
 }
 export function download(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob)

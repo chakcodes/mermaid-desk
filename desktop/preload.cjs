@@ -7,9 +7,12 @@ contextBridge.exposeInMainWorld('mermaidNative', {
   platform: 'desktop',
   postMessage(json) {
     if (typeof json !== 'string') return
-    ipcRenderer.invoke('editor:request', json).then((reply) => {
-      window.dispatchEvent(new CustomEvent('mermaid-reply', { detail: JSON.stringify(reply) }))
-    })
+    ipcRenderer
+      .invoke('editor:request', json)
+      .catch(() => ({ id: JSON.parse(json).id, ok: false, error: '无法连接到客户端，请重试。' }))
+      .then((reply) => {
+        window.dispatchEvent(new CustomEvent('mermaid-reply', { detail: JSON.stringify(reply) }))
+      })
   }
 })
 ipcRenderer.on('editor:command', (_event, command) => {

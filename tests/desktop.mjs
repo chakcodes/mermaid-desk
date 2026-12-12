@@ -88,10 +88,14 @@ try {
   }
   const profile = await app.evaluate(({ app, dialog, clipboard }, paths) => {
     const mock = (globalThis.desktopTest = { confirms: 0, answer: 0, saves: [], copied: 0 })
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [paths.open] })
+    dialog.showOpenDialog = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return { canceled: false, filePaths: [paths.open] }
+    }
     dialog.showSaveDialog = async (_parent, opts) => {
       const format = opts.filters[0].extensions[0]
       mock.saves.push(format)
+      if (format === 'mmd') await new Promise((resolve) => setTimeout(resolve, 100))
       return { canceled: false, filePath: paths[format] }
     }
     dialog.showMessageBoxSync = () => {
@@ -142,10 +146,42 @@ try {
     'undefined'
   ])
   await capture('launch')
+  await click('save')
+  await page
+    .locator('#toast')
+    .filter({ hasText: path.basename(paths.start) })
+    .waitFor()
   passed('isolated offline launch, CLI document, Monaco and SVG')
 
+  // Let a simulated slow picker outlive the old five-minute renderer timeout.
+  // Compress only long renderer timers, leaving the native process and UI timers alone.
+  await page.evaluate(() => {
+    const timer = (window.originalTimer = window.setTimeout)
+    window.setTimeout = (fn, ms, ...args) => timer(fn, ms >= 300_000 ? 1 : ms, ...args)
+  })
   await click('open')
   await drawing('离线打开')
+  assert.equal(await page.locator('#filename').innerText(), path.basename(paths.open))
+  const stale = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const id = 'old-document'
+        const timeout = setTimeout(() => resolve(null), 5000)
+        function receive(event) {
+          const reply = JSON.parse(event.detail)
+          if (reply.id !== id) return
+          clearTimeout(timeout)
+          window.removeEventListener('mermaid-reply', receive)
+          resolve(reply)
+        }
+        window.addEventListener('mermaid-reply', receive)
+        window.mermaidNative.postMessage(JSON.stringify({ id, action: 'save', documentId: 0, data: 'old' }))
+      })
+  )
+  assert.ok(stale, 'stale save must return an explicit response')
+  assert.equal(stale.ok, false)
+  assert.match(stale.error, /文档已切换/)
+  assert.equal(await readFile(paths.open, 'utf8'), code)
   await append('2')
   await drawing('QUARTZ2')
   await click('save')
@@ -157,6 +193,10 @@ try {
     (name) => document.getElementById('filename').textContent === name,
     path.basename(paths.mmd)
   )
+  await page.evaluate(() => {
+    window.setTimeout = window.originalTimer
+    delete window.originalTimer
+  })
   assert.equal(await readFile(paths.mmd, 'utf8'), code + '2')
   await append('3')
   await drawing('QUARTZ23')
@@ -165,7 +205,7 @@ try {
   assert.equal(await readFile(paths.mmd, 'utf8'), code + '23')
   assert.equal(await readFile(paths.open, 'utf8'), code + '2')
   await capture('edit')
-  passed('open, edit, save, menu save-as and new file binding')
+  passed('delayed open and save-as, stale save rejected, edit, save and new file binding')
 
   for (const format of ['svg', 'png']) {
     await click('export')
@@ -176,6 +216,10 @@ try {
         () => false
       )
     )
+    await page
+      .locator('#toast')
+      .filter({ hasText: path.basename(paths[format]) })
+      .waitFor()
   }
   const svg = await readFile(paths.svg, 'utf8')
   assert.match(svg, /<svg\b/)

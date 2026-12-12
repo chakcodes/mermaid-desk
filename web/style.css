@@ -218,11 +218,15 @@ main {
   min-width: 0;
 }
 #source {
-  flex: 0 0 var(--width);
+  flex: 0 0 clamp(290px, var(--width), calc(100% - 331px));
   overflow: hidden;
 }
 #view {
   flex: 1;
+}
+#source,
+#view {
+  container-type: inline-size;
 }
 #split {
   position: relative;
@@ -442,6 +446,22 @@ footer {
 #draft {
   margin-left: auto;
 }
+#confirmDownload {
+  height: 24px;
+  color: var(--purple);
+  background: var(--tint);
+  padding-inline: 7px;
+  margin-left: auto;
+}
+footer:has(#confirmDownload:not([hidden])) #draft {
+  display: none;
+}
+#counts {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #engine:not(:empty) {
   border-left: 1px solid var(--line);
   padding-left: 13px;
@@ -449,7 +469,9 @@ footer {
 }
 .pop {
   position: fixed;
-  min-width: 182px;
+  width: min(195px, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 5px;
   z-index: 20;
 }
@@ -559,6 +581,15 @@ h3 {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 12px;
+}
+.draft-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.draft-row .tile {
+  flex: 1;
+  min-width: 0;
 }
 #content .license {
   font: 12px/1.5 monospace;
@@ -708,6 +739,19 @@ h3 {
   }
   #zoom {
     bottom: 14px;
+  }
+}
+@container (max-width: 420px) {
+  #kind,
+  .strip .rule {
+    display: none;
+  }
+  .strip {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .strip .tools {
+    gap: 0;
   }
 }
 #canvas[data-paper='dark'] {

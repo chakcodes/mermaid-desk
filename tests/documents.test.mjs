@@ -6,6 +6,7 @@ const source = 'flowchart TD\n  A[中文]-->B'
 function store() {
   const map = new Map()
   return {
+    keys: () => [...map.keys()],
     getItem: (key) => map.get(key),
     setItem: (k, v) => map.set(k, v),
     removeItem: (k) => map.delete(k)
@@ -18,6 +19,30 @@ test('read legacy and compressed Mermaid Live links locally, never import extern
   assert.equal(readLink(json.toString('base64url')), source)
   assert.throws(() => readLink('https://mermaid.live/?gist=example'))
   assert.throws(() => readLink('pako:' + deflateSync('x'.repeat(3000000)).toString('base64')))
+})
+test('each browser tab owns a separate recovery draft, including when another tab saves or starts over', () => {
+  const storage = store()
+  const a = new LocalHistory(storage, 'draft-v2:a')
+  const b = new LocalHistory(storage, 'draft-v2:b')
+  const legacy = new LocalHistory(storage)
+  const doc = { name: '示例.mmd', code: source, timestamp: 1 }
+  legacy.writeDraft(doc)
+  a.writeDraft({ ...doc, timestamp: 2, code: 'A' })
+  b.writeDraft({ ...doc, timestamp: 3, code: 'B' })
+  assert.deepEqual(
+    a.otherDrafts().map((x) => x.doc.code),
+    ['B', source]
+  )
+  b.writeDraft(null)
+  b.clear()
+  assert.equal(a.draft().code, 'A')
+  assert.equal(legacy.draft().code, source)
+  const shared = b.otherDrafts()[0]
+  a.writeDraft({ ...doc, timestamp: 4, code: 'A2' })
+  assert.equal(b.removeDraft(shared.key, shared.doc), false)
+  assert.equal(a.draft().code, 'A2')
+  assert.equal(b.removeDraft('draft-v1', doc), true)
+  assert.equal(legacy.draft(), null)
 })
 test('history is bounded, latest-first and independent from the dirty draft', () => {
   const local = store()

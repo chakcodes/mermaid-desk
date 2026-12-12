@@ -74,6 +74,10 @@ export function createTouchEditor(
   font: string
 ): CodeEditor {
   const colors = new Compartment()
+  // CodeMirror's default parser accepts LF, CRLF and CR, including mixed clipboard
+  // input. A fixed lineSeparator would treat other separators as literal text.
+  let lineBreak = '\n'
+  const valueOf = ({ doc }: EditorState) => doc.sliceString(0, doc.length, lineBreak)
   const extensions = [
     lineNumbers(),
     language,
@@ -97,7 +101,7 @@ export function createTouchEditor(
       '.cm-scroller': { overflow: 'auto', fontFamily: font, fontSize: '14px', lineHeight: '24px' }
     }),
     EditorView.updateListener.of((update) => {
-      if (update.docChanged) onChange(update.state.sliceDoc())
+      if (update.docChanged) onChange(valueOf(update.state))
     }),
     autocompletion({
       override: [
@@ -112,18 +116,15 @@ export function createTouchEditor(
     })
   ]
   function state(doc: string) {
+    lineBreak = doc.includes('\r\n') && !/(^|[^\r])\n/.test(doc) ? '\r\n' : '\n'
     return EditorState.create({
       doc,
-      extensions: [
-        extensions,
-        colors.of(theme(dark)),
-        doc.includes('\r\n') && !/(^|[^\r])\n/.test(doc) ? EditorState.lineSeparator.of('\r\n') : []
-      ]
+      extensions: [extensions, colors.of(theme(dark))]
     })
   }
   const view = new EditorView({ state: state(code), parent: el })
   return {
-    getValue: () => view.state.sliceDoc(),
+    getValue: () => valueOf(view.state),
     setValue(value) {
       view.setState(state(value))
       view.scrollDOM.scrollTop = 0

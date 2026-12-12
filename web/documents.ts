@@ -69,11 +69,28 @@ function snapshot(value: unknown): value is DocumentSnapshot {
   const s = value as DocumentSnapshot
   return !!s && typeof s.name === 'string' && typeof s.code === 'string' && Number.isFinite(s.timestamp)
 }
-type LocalStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+const legacyDraft = 'draft-v1'
+const draftPrefix = 'draft-v2:'
+type LocalStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & { keys?(): string[] }
+
+// Duplicating a tab copies its sessionStorage. Only a reload should reuse its draft slot.
+export function browserDraftKey() {
+  const key = draftPrefix + crypto.getRandomValues(new Uint32Array(4)).join('-')
+  try {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming
+    const previous = sessionStorage.getItem('mermaid-draft-key')
+    if (navigation?.type === 'reload' && previous?.startsWith(draftPrefix)) return previous
+    sessionStorage.setItem('mermaid-draft-key', key)
+  } catch {}
+  return key
+}
+
 export class LocalHistory {
   private storage: LocalStore
-  constructor(storage: LocalStore) {
+  private draftKey: string
+  constructor(storage: LocalStore, draftKey = legacyDraft) {
     this.storage = storage
+    this.draftKey = draftKey
   }
   list(): DocumentSnapshot[] {
     try {
@@ -94,17 +111,44 @@ export class LocalHistory {
     })
     this.storage.setItem('history-v1', JSON.stringify(bounded))
   }
-  draft(): DocumentSnapshot | null {
+  draft(key = this.draftKey): DocumentSnapshot | null {
     try {
-      const value = JSON.parse(this.storage.getItem('draft-v1') ?? 'null')
+      const value = JSON.parse(this.storage.getItem(key) ?? 'null')
       return snapshot(value) ? value : null
     } catch {
       return null
     }
   }
   writeDraft(value: DocumentSnapshot | null) {
-    if (value) this.storage.setItem('draft-v1', JSON.stringify(value))
-    else this.storage.removeItem('draft-v1')
+    if (value) this.storage.setItem(this.draftKey, JSON.stringify(value))
+    else this.storage.removeItem(this.draftKey)
+  }
+  otherDrafts() {
+    try {
+      const keys = this.storage.keys?.() || []
+      return keys
+        .flatMap((key) => {
+          if (key === this.draftKey || !(key === legacyDraft || key.startsWith(draftPrefix))) return []
+          const doc = this.draft(key)
+          return doc ? [{ key, doc }] : []
+        })
+        .sort((a, b) => b.doc.timestamp - a.doc.timestamp)
+    } catch {
+      return []
+    }
+  }
+  removeDraft(key: string, expected: DocumentSnapshot) {
+    if (key === this.draftKey || !(key === legacyDraft || key.startsWith(draftPrefix))) return false
+    const value = this.draft(key)
+    if (
+      !value ||
+      value.timestamp !== expected.timestamp ||
+      value.code !== expected.code ||
+      value.name !== expected.name
+    )
+      return false
+    this.storage.removeItem(key)
+    return true
   }
   clear() {
     this.storage.removeItem('history-v1')

@@ -32,10 +32,11 @@ import {
 } from 'lucide'
 import { getSampleDiagrams } from '../vendor/live/mermaid'
 import { version } from 'mermaid/package.json'
+import { version as appVersion } from '../package.json'
 import { createEditor } from './editor'
-import { host, desktop, send, notify, pickFile, download, pngBase64 } from './native'
-import { LocalHistory, starter, readLink, sampleNames } from './documents'
-import { draw, schemes, svgText, pngBlob, type Picture } from './diagram'
+import { host, desktop, send, notify, pickFile, download, pngBase64, bindDocument } from './native'
+import { LocalHistory, browserDraftKey, starter, readLink, sampleNames } from './documents'
+import { DiagramSizeError, draw, schemes, svgText, pngBlob, type Picture } from './diagram'
 import { viewport, setupSplitter } from './viewport'
 import '@fortawesome/fontawesome-free/css/all.css'
 import './style.css'
@@ -51,15 +52,20 @@ const modal = el('modal') as HTMLDialogElement
 const content = el('content')
 const mobile = matchMedia('(max-width:740px)')
 const touch = !!(host && !desktop) || (!desktop && (mobile.matches || matchMedia('(pointer:coarse)').matches))
-const local = new LocalHistory({
-  getItem: (key) => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: (key) => localStorage.removeItem(key)
-})
+const local = new LocalHistory(
+  {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+    keys: host ? undefined : () => Object.keys(localStorage)
+  },
+  host ? undefined : browserDraftKey()
+)
 const recovered = local.draft()
 let name = recovered?.name || '产品发布流程.mmd'
 let code = recovered?.code ?? starter
 let saved: string | null = recovered ? null : code
+let documentVersion = 0
 let dark = matchMedia('(prefers-color-scheme:dark)').matches
 let theme = 'default'
 try {
@@ -162,6 +168,9 @@ function persist() {
   }
 }
 function sync(force = false) {
+  // A subsequent edit invalidates the download that was waiting for confirmation.
+  show('confirmDownload', false)
+  el('confirmDownload').onclick = null
   const dirty = code !== saved
   const renamed = el('filename').textContent !== name
   const changed = el('dirty').hidden === dirty
@@ -226,15 +235,17 @@ async function refresh() {
   } catch (reason) {
     if (requested !== revision) return
     const text = (reason instanceof Error ? reason.message : String(reason)).slice(0, 1200)
+    const tooLarge = reason instanceof DiagramSizeError
     const line = Number(text.match(/line\s+(\d+)/i)?.[1]) || 1
-    editor.setError(line, text)
-    status('语法错误', 'bad')
+    editor.setError(tooLarge ? null : line, text)
+    status(tooLarge ? '图表过大' : '语法错误', 'bad')
     show('error', true)
-    label('problem', '请检查第 ' + line + ' 行附近的代码')
+    label('problem', tooLarge ? '图表超过渲染上限，仍可保存源码' : '请检查第 ' + line + ' 行附近的代码')
     label('detail', text)
+    label('stale', tooLarge ? '图表过大，保留上次预览' : '代码有误，保留上次预览')
     show('stale', !!picture)
     show('empty', !picture)
-    label('empty', '修正代码后将自动预览')
+    label('empty', tooLarge ? '请缩短或拆分图表后再预览' : '修正代码后将自动预览')
   } finally {
     rendering = false
     if (dirtyRender) void refresh()
@@ -251,6 +262,7 @@ function mobilePane(preview: boolean) {
   editor.layout()
 }
 function load(filename: string, source: string, edited = false) {
+  documentVersion++
   if (code !== saved) remember()
   clearError()
   code = source
@@ -290,33 +302,46 @@ async function importFile(file: File) {
   const source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
   await fresh(file.name, source)
 }
+function markSaved(chosen: string, data: string) {
+  name = chosen
+  saved = data
+  sync(true)
+  persist()
+  try {
+    local.remember({ code: data, name: chosen, timestamp: Date.now() })
+  } catch {
+    toast('文档已保存，历史记录空间不足')
+    return
+  }
+  if (code === saved) label('draft', host ? '已保存到文件' : '已确认下载')
+  toast('已保存 ' + chosen)
+}
 async function save(saveAs = false, copy = false) {
   const data = code
   const file = name.replace(/\.(mermaid|mmd|txt)$/i, '') + '.mmd'
-  let chosen = file
-  if (host) {
-    const reply = await send(copy && desktop ? 'export' : 'save', { format: 'mmd', saveAs, name: file, data })
-    if (!reply.ok) return
-    chosen = reply.name || file
-  } else download(file, new Blob([data], { type: 'text/plain;charset=utf-8' }))
-  if (!copy) {
-    name = chosen
-    saved = data
-    sync(true)
-    persist()
-    try {
-      local.remember({ code: data, name: chosen, timestamp: Date.now() })
-    } catch {
-      toast('文档已保存，历史记录空间不足')
-      return
+  const version = documentVersion
+  if (!host) {
+    download(file, new Blob([data], { type: 'text/plain;charset=utf-8' }))
+    // Anchor downloads have no success callback, including when the browser cancels them.
+    if (!copy && code !== saved) {
+      persist()
+      show('confirmDownload', true)
+      el('confirmDownload').onclick = () => {
+        if (version === documentVersion && data === code) markSaved(file, data)
+      }
     }
-    if (code === saved) label('draft', host ? '已保存到文件' : '已生成下载')
+    toast('已请求下载 ' + file + '，请检查浏览器下载记录')
+    return
   }
-  toast((host ? '已保存 ' : '已生成下载 ') + chosen)
+  const reply = await send(copy && desktop ? 'export' : 'save', { format: 'mmd', saveAs, name: file, data })
+  if (!reply.ok) return
+  const chosen = reply.name || file
+  if (!copy && version === documentVersion) markSaved(chosen, data)
+  else toast('已保存 ' + chosen)
 }
 async function exportPicture(format: 'png' | 'svg', copy = false) {
   const pic = currentPicture()
-  const file = name.replace(/\.(mermaid|mmd|txt)$/i, '') + '.' + format
+  let file = name.replace(/\.(mermaid|mmd|txt)$/i, '') + '.' + format
   const svg = format === 'svg' ? svgText(pic) : ''
   const blob = svg ? new Blob([svg], { type: 'image/svg+xml' }) : await pngBlob(pic)
   if (host) {
@@ -326,11 +351,12 @@ async function exportPicture(format: 'png' | 'svg', copy = false) {
       data: svg || (await pngBase64(blob))
     })
     if (!reply.ok) return
+    file = reply.name || file
   } else if (copy) {
     if (!navigator.clipboard?.write) throw Error('此浏览器不支持复制图片，请导出 PNG')
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
   } else download(file, blob)
-  toast(copy ? '图片已复制' : '已导出 ' + file)
+  toast(copy ? '图片已复制' : (host ? '已导出 ' : '已请求下载 ') + file)
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') {
@@ -377,6 +403,29 @@ function samples() {
 }
 function history() {
   dialog('本地历史')
+  const drafts = local.otherDrafts()
+  if (drafts.length) {
+    const rows = element('div', '', 'rows')
+    for (const { key, doc } of drafts) {
+      const row = element('div', '', 'draft-row')
+      const restore = tile(
+        doc.name,
+        new Date(doc.timestamp).toLocaleString() + ' · ' + doc.code.split('\n').length + ' 行',
+        () => fresh(doc.name, doc.code, true)
+      )
+      const remove = element('button', '删除')
+      remove.onclick = () => {
+        if (!confirm('删除这份恢复草稿？其他标签页可能仍在编辑它。')) return
+        if (!local.removeDraft(key, doc)) {
+          alert('草稿已更新或已删除，请重新查看。')
+        }
+        history()
+      }
+      row.append(restore, remove)
+      rows.append(row)
+    }
+    content.append(element('p', '其他标签页和上次会话的草稿。点击可恢复为独立副本。'), rows)
+  }
   const entries = local.list()
   const list = element('div', '', 'rows')
   for (const entry of entries) {
@@ -433,7 +482,7 @@ function importLink() {
   input.focus()
 }
 async function about() {
-  dialog('Mermaid Desk  0.1.0')
+  dialog('Mermaid Desk  ' + appVersion)
   content.append(
     element(
       'p',
@@ -496,8 +545,14 @@ document.addEventListener('click', (event) => {
     pop.hidden = false
     btn.setAttribute('aria-expanded', 'true')
     const rect = btn.getBoundingClientRect()
-    pop.style.left = Math.max(8, rect.right - pop.offsetWidth) + 'px'
-    pop.style.top = rect.bottom + 7 + 'px'
+    const below = innerHeight - rect.bottom - 15
+    const above = rect.top - 15
+    pop.style.maxHeight = ''
+    const upward = pop.offsetHeight > below && above > below
+    pop.style.maxHeight = Math.max(0, upward ? above : below) + 'px'
+    pop.style.left = Math.max(8, Math.min(innerWidth - 8, rect.right) - pop.offsetWidth) + 'px'
+    pop.style.top = (upward ? rect.top - 7 - pop.offsetHeight : rect.bottom + 7) + 'px'
+    pop.scrollTop = 0
   }
 })
 window.addEventListener('resize', closePop)
@@ -546,8 +601,10 @@ const actions: Record<string, () => unknown> = {
 for (const [key, fn] of Object.entries(actions)) el(key).onclick = () => run(fn)
 window.addEventListener('mermaid-command', (event) => {
   const command = JSON.parse((event as CustomEvent).detail)
-  if (command.action === 'opened') load(command.name, command.data)
-  else if (Object.hasOwn(actions, command.action)) run(actions[command.action])
+  if (command.action === 'opened') {
+    bindDocument(command)
+    load(command.name, command.data)
+  } else if (Object.hasOwn(actions, command.action)) run(actions[command.action])
 })
 document.addEventListener('keydown', (ev) => {
   if (modal.open) return
@@ -596,3 +653,4 @@ sync(true)
 schedule()
 notify('ready')
 if (recovered) toast('已恢复本机草稿，请另存为文件')
+else if (local.otherDrafts().length) toast('在「本地历史」中可以恢复其他草稿')

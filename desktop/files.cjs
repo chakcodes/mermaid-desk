@@ -44,11 +44,32 @@ function documentBytes(data) {
   return Buffer.from(data)
 }
 
+async function sameFile(file, current) {
+  if (!current) return false
+  if (file === current) return true
+  // Different spellings can name the same file on case-insensitive volumes.
+  try {
+    const a = await fs.stat(file, { bigint: true })
+    const b = await fs.stat(current, { bigint: true })
+    return a.dev === b.dev && a.ino === b.ino
+  } catch (error) {
+    if (error.code === 'ENOENT') return false
+    throw error
+  }
+}
+
 async function writeAtomically(file, data) {
   const stat = await fs.lstat(file).catch((error) => {
     if (error.code !== 'ENOENT') throw error
   })
   if (stat && !stat.isFile()) throw new Error('请选择普通文件，避免替换目录或符号链接。')
+  if (stat) {
+    // rename() checks the directory permissions and can replace a read-only
+    // file. Check the existing file too, without creating or truncating it.
+    if (!(stat.mode & 0o222)) throw new Error('文件为只读，请另存到其他位置。')
+    const handle = await fs.open(file, fs.constants.O_WRONLY)
+    await handle.close()
+  }
   const temp = path.join(path.dirname(file), '.mermaid-' + randomUUID())
   try {
     await fs.writeFile(temp, data, { flag: 'wx', mode: stat ? stat.mode & 0o777 : 0o600 })
@@ -107,7 +128,7 @@ class DocumentFiles {
     const bytes = documentBytes(data)
     const file = !saveAs && this.file ? this.file : await this.choose(name, 'mmd')
     if (!file) return canceled
-    if (file === this.file) {
+    if (await sameFile(file, this.file)) {
       const current = await readDocument(file).catch((error) => {
         if (error.code !== 'ENOENT') throw error
       })
@@ -124,7 +145,7 @@ class DocumentFiles {
     const bytes = format === 'mmd' ? documentBytes(data) : imageBytes(format, data)
     const file = await this.choose(name, format)
     if (!file) return canceled
-    if (file === this.file) throw new Error('请选择其他文件，或使用“保存”更新当前文档。')
+    if (await sameFile(file, this.file)) throw new Error('请选择其他文件，或使用“保存”更新当前文档。')
     await writeAtomically(file, bytes)
     return { ok: true, name: path.basename(file) }
   }

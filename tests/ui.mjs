@@ -82,7 +82,9 @@ try {
   await p.locator('#toast').filter({ hasText: '渲染成功后' }).waitFor()
   await change(p, valid)
   await ok(p)
-  await p.waitForFunction(() => localStorage.getItem('draft-v1')?.includes('你好，离线测试'))
+  await p.waitForFunction(() =>
+    localStorage.getItem(sessionStorage.getItem('mermaid-draft-key'))?.includes('你好，离线测试')
+  )
   await p.reload()
   await ok(p)
   assert.ok(await p.isVisible('#dirty'))
@@ -197,6 +199,91 @@ try {
   assert.equal(calls.find((req) => req.action === 'save').data, valid)
   assert.match(calls.find((req) => req.action === 'export').data, /^iVBORw0KGgo/)
   console.log('✓ Phone CodeMirror input and preview, simulated ArkWeb open/save/export')
+  await mobile.setViewportSize({ width: 640, height: 320 })
+  await mobile.click('#palette')
+  const hand = mobile.locator('#themeMenu button').filter({ hasText: '手绘' })
+  await hand.scrollIntoViewIfNeeded()
+  const bounds = await hand.boundingBox()
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 320)
+  await hand.tap()
+  assert.equal(await mobile.locator('#themeName').innerText(), '手绘')
+  console.log('✓ Short landscape menu allows scrolling to the last theme')
+
+  const context = await browser.newContext({ offline: true, viewport: { width: 1320, height: 800 } })
+  const a = (active = await context.newPage())
+  await prepare(a)
+  const split = await a.locator('#split').boundingBox()
+  await a.mouse.move(split.x, split.y + 80)
+  await a.mouse.down()
+  await a.mouse.move(300, split.y + 80, { steps: 5 })
+  await a.mouse.up()
+  await a.setViewportSize({ width: 760, height: 620 })
+  const source = await a.locator('#source').boundingBox()
+  const copy = await a.locator('#copyCode').boundingBox()
+  assert.ok(source.width >= 290 && copy.x + copy.width <= source.x + source.width)
+  await a.setViewportSize({ width: 1320, height: 800 })
+  await a.locator('#split').dblclick()
+  console.log('✓ Resizing after dragging keeps code actions within the pane')
+
+  const draft = (p) =>
+    p.evaluate(
+      () => JSON.parse(localStorage.getItem(sessionStorage.getItem('mermaid-draft-key')) ?? 'null')?.code
+    )
+  const waitDraft = (p, code) =>
+    p.waitForFunction(
+      (value) =>
+        JSON.parse(localStorage.getItem(sessionStorage.getItem('mermaid-draft-key')) ?? 'null')?.code ===
+        value,
+      code
+    )
+  await change(a, valid)
+  await waitDraft(a, valid)
+  const latest = valid + ' V2'
+  await change(a, latest)
+  await waitDraft(a, latest)
+  const b = (active = await context.newPage())
+  await prepare(b)
+  await b.click('#new')
+  assert.equal(await draft(a), latest)
+  await b.click('#history')
+  await b.locator('#content .draft-row .tile').first().click()
+  await waitDraft(b, latest)
+  await change(b, valid + ' copy')
+  await waitDraft(b, valid + ' copy')
+  assert.equal(await draft(a), latest)
+  await b.close()
+  active = a
+  await a.reload()
+  await ok(a)
+  assert.equal(await draft(a), latest)
+  console.log('✓ Independent browser recovery drafts, copy and reload')
+
+  const devtools = await context.newCDPSession(a)
+  await devtools.send('Page.setDownloadBehavior', { behavior: 'deny' })
+  const blocked = a.waitForEvent('download')
+  await a.click('#save')
+  assert.ok(await (await blocked).failure())
+  assert.ok(await a.isVisible('#dirty'))
+  assert.equal(await draft(a), latest)
+  a.removeAllListeners('dialog')
+  let prompted = false
+  a.on('dialog', async (dialog) => {
+    prompted = true
+    await dialog.dismiss()
+  })
+  await a.click('#new')
+  assert.ok(prompted && (await a.isVisible('#dirty')))
+  await change(a, valid)
+  assert.ok(await a.isHidden('#confirmDownload'))
+  await devtools.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve('artifacts') })
+  const confirmed = a.waitForEvent('download')
+  await a.click('#save')
+  assert.equal(await (await confirmed).failure(), null)
+  await a.click('#confirmDownload')
+  assert.ok(await a.isHidden('#dirty'))
+  assert.equal(await draft(a), undefined)
+  await context.close()
+  console.log('✓ Canceled downloads retain drafts and replacement prompts until confirmed')
   assert.deepEqual(failures, [])
   assert.deepEqual(errors, [])
   assert.deepEqual(net, [])
