@@ -2,6 +2,10 @@
 
 中文界面的离线 Mermaid 编辑器。安装好客户端后，首次启动即可作图，不要求登录、联网、安装 Node.js 或启动服务器。
 
+## 开源许可
+
+Mermaid Desk 采用 [MIT 许可证](LICENSE)，与 [Mermaid Live Editor](https://github.com/mermaid-js/mermaid-live-editor/blob/develop/LICENSE) 一致。引入的上游代码保留[原始版权声明和许可证](vendor/live/LICENSE)。其他第三方依赖各自适用其许可证，可在客户端的「开源许可」中查看。
+
 ## 直接使用
 
 源码仓库不包含安装包。按下文构建后，客户端和离线 HTML 位于本机的 `release/` 目录。Mac ARM64、Windows Server 2025 x64 与 Ubuntu 24.04 x64 均已实测离线编辑和导出，另有无网卡 Debian 虚拟机实测。HarmonyOS NEXT 已构建，尚未在系统内运行。详见[测试记录](TESTING.md)。

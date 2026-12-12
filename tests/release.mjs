@@ -49,6 +49,15 @@ try {
     assert.ok(extractFile(source, 'web-dist/' + file).equals(asset), file)
     assert.ok(asset.equals(files['resources/rawfile/web/' + file]), file)
   }
+  const notices = await readFile('web-dist/notices.txt', 'utf8')
+  const html = await readFile('release/Mermaid Desk.html', 'utf8')
+  for (const file of ['LICENSE', 'vendor/live/LICENSE']) {
+    const license = await readFile(file, 'utf8')
+    assert.equal(extractFile(source, file).toString(), license)
+    assert.ok(notices.includes(license), file)
+    assert.ok(html.includes(license.replaceAll('&', '&amp;').replaceAll('<', '&lt;')), file)
+  }
+  assert.equal(JSON.parse(extractFile(source, 'package.json').toString()).license, 'MIT')
   for (const file of ['main', 'files', 'menu', 'preload', 'protocol']) {
     const filename = 'desktop/' + file + '.cjs'
     assert.ok(extractFile(source, filename).equals(await readFile(filename)), filename)

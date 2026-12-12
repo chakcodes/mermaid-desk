@@ -1,6 +1,6 @@
 # 0.1.0 验证记录
 
-以下为历史验证记录。测试生成的截图、报告与导出文件保存在测试机的 `artifacts/` 目录，未纳入源码仓库。Windows 和 Ubuntu 的 GitHub 证据链接需有独立测试私库访问权限。
+以下为历史验证记录。测试生成的截图、报告与导出文件保存在测试机的 `artifacts/` 目录，未纳入源码仓库。
 
 验证日期为 2026-12-12。macOS、Windows 和 Linux 均已实际启动打包后的客户端，HarmonyOS NEXT 的系统运行结果待验。
 
@@ -34,7 +34,7 @@
 
 ## 桌面客户端实测
 
-Windows 和 Ubuntu 的[同次运行记录](https://github.com/chakcodes/mermaid-desk-qa-20261212/actions/runs/48965242721)及[结果副本](https://github.com/chakcodes/mermaid-desk-qa-20261212/tree/main/evidence/48965242721)位于私有仓库。运行器下载与发行包一致的官方 Electron，再根据归档中的差异数据还原可执行文件和 app.asar。启动前逐文件匹配从本地发行包生成的 SHA-256 清单，Windows 73 个文件、Linux 72 个文件全部通过。未在运行器重编译客户端。报告中的 archiveSha256 表示本地来源归档。
+Windows 和 Ubuntu 在同一次 GitHub Actions 工作流中完成测试。运行器下载与发行包一致的官方 Electron，再根据归档中的差异数据还原可执行文件和 app.asar。启动前逐文件匹配从本地发行包生成的 SHA-256 清单，Windows 73 个文件、Linux 72 个文件全部通过。未在运行器重编译客户端。报告中的 archiveSha256 表示本地来源归档。
 
 [共用脚本](tests/desktop.mjs)用空白用户目录和 Playwright 的 Electron 离线模式启动应用，验证 packaged 状态、平台、架构及 navigator.onLine。文件内容真实读写，通用测试中系统选择器、确认框与剪贴板使用替身。页面监听未捕获外部请求或页面异常。PNG 经解码及多色像素检查，已另行查看截图和导出图片。同次运行中两端均输出 880 × 188 的 PNG。测试机在准备和回收阶段有网络，整机无网卡测试见单独的 Debian 记录。
 
@@ -47,7 +47,7 @@ Windows 和 Ubuntu 的[同次运行记录](https://github.com/chakcodes/mermaid-
 
 ### Windows 原生对话框与系统剪贴板
 
-[独立测试](https://github.com/chakcodes/mermaid-desk-qa-20261212/actions/runs/48966559223)的 3 项断言全部通过。测试在一次性 Windows Server 2025 环境中运行，使用系统剪贴板并由 Windows Forms 读回图片。测试通过已核对的 Electron 主进程定位真实保存窗口，接受应用建议的中文文件名。脚本记录系统选择器的返回值，从返回路径读回 SVG（10,778 字节）和 PNG（14,412 字节），并将结果复制到证据目录。未验证手动切换目标目录或修改建议文件名。
+独立测试的 3 项断言全部通过。测试在一次性 Windows Server 2025 环境中运行，使用系统剪贴板并由 Windows Forms 读回图片。测试通过已核对的 Electron 主进程定位真实保存窗口，接受应用建议的中文文件名。脚本记录系统选择器的返回值，从返回路径读回 SVG（10,778 字节）和 PNG（14,412 字节），并将结果复制到证据目录。未验证手动切换目标目录或修改建议文件名。
 
 运行报告 `artifacts/desktop-ci/48966559223/windows-native/native.json` · 客户端截图 `artifacts/desktop-ci/48966559223/windows-native/native.png` · 剪贴板图片 `artifacts/desktop-ci/48966559223/windows-native/clipboard.png` · 导出 SVG `artifacts/desktop-ci/48966559223/windows-native/离线图.svg` · 导出 PNG `artifacts/desktop-ci/48966559223/windows-native/离线图.png`
 

@@ -43,7 +43,8 @@ const result = await build({
   plugins: [worker],
   metafile: true
 })
-let notices = await readFile('vendor/live/LICENSE', 'utf8')
+let notices = 'Mermaid Desk\n' + (await readFile('LICENSE', 'utf8'))
+notices += '\n\nMermaid Live Editor\n' + (await readFile('vendor/live/LICENSE', 'utf8'))
 const packages = new Set(
   Object.keys(result.metafile.inputs)
     .filter((s) => s.startsWith('node_modules/'))

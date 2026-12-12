@@ -24,7 +24,7 @@ if (targets.includes('darwin-arm64') && process.platform !== 'darwin') {
   throw Error('macOS packaging requires sips, iconutil and codesign on a Mac')
 }
 
-const { name, productName, main, version } = JSON.parse(await readFile('package.json', 'utf8'))
+const { name, productName, main, version, license } = JSON.parse(await readFile('package.json', 'utf8'))
 const output = resolve(values.out)
 const bundleId = 'dev.mermaiddesk.app'
 const typeId = 'dev.mermaiddesk.diagram'
@@ -60,13 +60,14 @@ async function stage(dir) {
     'desktop/preload.cjs',
     'desktop/protocol.cjs',
     'assets/icon.png',
+    'LICENSE',
     'vendor/live/LICENSE'
   ]
   for (const file of files) {
     await mkdir(join(dir, dirname(file)), { recursive: true })
     await copyFile(file, join(dir, file))
   }
-  await writeFile(join(dir, 'package.json'), JSON.stringify({ name, productName, main, version }))
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name, productName, main, version, license }))
 }
 
 function run(command, args, cwd) {
