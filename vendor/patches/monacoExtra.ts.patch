@@ -1,0 +1,129 @@
+--- a/monacoExtra.ts
++++ b/monacoExtra.ts
+@@ -1,11 +1,10 @@
+ // Modified from https://github.com/Yash-Singh1/monaco-mermaid/blob/main/index.ts
+ 
+-import type * as Monaco from 'monaco-editor';
++import type * as Monaco from 'monaco-editor/editor/editor.api.js';
+ 
+ const commentRegex = /(?<!["'])%%(?![^"']*["']\)).*$/;
+ 
+-export const initEditor = (monacoEditor: typeof Monaco): void => {
+-  monacoEditor.languages.register({ id: 'mermaid' });
++function makeKeywords() {
+   const requirementDiagrams = [
+     'requirement',
+     'functionalRequirement',
+@@ -214,6 +213,12 @@
+     }
+   };
+ 
++  return keywords;
++}
++export const keywords = makeKeywords();
++
++export const initEditor = (monacoEditor: typeof Monaco): void => {
++  monacoEditor.languages.register({ id: 'mermaid' });
+   const configDirectiveHandler = [
+     /^\s*%%(?={)/,
+     {
+@@ -241,6 +246,7 @@
+         }),
+         {}
+       ),
++    start: 'root',
+     tokenizer: {
+       c4Diagram: [
+         configDirectiveHandler,
+@@ -308,9 +314,9 @@
+           /[A-Za-z][\w$]*/,
+           {
+             cases: {
+-              '@default': 'variable',
+               '@flowchartBlockKeywords': 'typeKeyword',
+-              '@flowchartKeywords': 'keyword'
++              '@flowchartKeywords': 'keyword',
++              '@default': 'variable'
+             }
+           }
+         ],
+@@ -332,7 +338,7 @@
+         configDirectiveHandler,
+         [/(title)(.*)/, ['keyword', 'string']],
+         [/(section)(.*)/, ['typeKeyword', 'string']],
+-        [/^\s*([^\n:]*?)(:)/, ['string', 'delimiter.bracket']],
++        [/^([^\n:]*?)(:)/, ['string', 'delimiter.bracket']],
+         [
+           /[A-Za-z][\w$]*/,
+           {
+@@ -389,9 +395,9 @@
+           /[A-Za-z][\w$]*/,
+           {
+             cases: {
+-              '@default': 'variable',
+               '@journeyBlockKeywords': 'typeKeyword',
+-              '@journeyKeywords': 'keyword'
++              '@journeyKeywords': 'keyword',
++              '@default': 'variable'
+             }
+           }
+         ],
+@@ -445,8 +451,8 @@
+           /[A-Z_a-z-][\w$]*/,
+           {
+             cases: {
+-              '@default': 'variable',
+-              '@requirementDiagramBlockKeywords': 'typeKeyword'
++              '@requirementDiagramBlockKeywords': 'typeKeyword',
++              '@default': 'variable'
+             }
+           }
+         ],
+@@ -455,10 +461,14 @@
+         [/".*?"/, 'string']
+       ],
+       root: [
++        [
++          /^\s*(?:mindmap|timeline|xychart(?:-beta)?|block(?:-beta)?|kanban|architecture-beta|packet(?:-beta)?|quadrantChart|zenuml|treemap-beta|radar-beta)\b/,
++          'typeKeyword'
++        ],
+         [/^\s*gitGraph/m, 'typeKeyword', 'gitGraph'],
+         [/^\s*info/m, 'typeKeyword', 'info'],
+         [/^\s*pie/m, 'typeKeyword', 'pie'],
+-        [/^\s*(flowchart|flowchart-v2|graph)/m, 'typeKeyword', 'flowchart'],
++        [/^\s*(flowchart-v2|flowchart|graph)\b/m, 'typeKeyword', 'flowchart'],
+         [/^\s*sequenceDiagram/, 'typeKeyword', 'sequenceDiagram'],
+         [/^\s*classDiagram(-v2)?/, 'typeKeyword', 'classDiagram'],
+         [/^\s*journey/, 'typeKeyword', 'journey'],
+@@ -511,9 +521,9 @@
+           /[A-Za-z][\w$]*/,
+           {
+             cases: {
+-              '@default': 'variable',
+               '@sequenceDiagramBlockKeywords': 'typeKeyword',
+-              '@sequenceDiagramKeywords': 'keyword'
++              '@sequenceDiagramKeywords': 'keyword',
++              '@default': 'variable'
+             }
+           }
+         ],
+@@ -536,9 +546,9 @@
+           /[A-Za-z][\w$]*/,
+           {
+             cases: {
+-              '@default': 'variable',
+               '@stateDiagramBlockKeywords': 'typeKeyword',
+-              '@stateDiagramKeywords': 'keyword'
++              '@stateDiagramKeywords': 'keyword',
++              '@default': 'variable'
+             }
+           }
+         ],
+@@ -588,6 +598,7 @@
+   });
+ 
+   monacoEditor.languages.setLanguageConfiguration('mermaid', {
++    wordPattern: /[\w\u3400-\u9fff]+(?:-[\w\u3400-\u9fff]+)*/g,
+     autoClosingPairs: [
+       {
+         close: ')',

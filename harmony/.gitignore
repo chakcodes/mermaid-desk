@@ -1,0 +1,17 @@
+.toolchain/
+.hvigor/
+.ohpm/
+.arkcache/
+.idea/
+.deveco/
+*.iml
+*.harmony
+oh_modules/
+build/
+local.properties
+**/resources/rawfile/web/
+*.p12
+*.cer
+*.p7b
+*.csr
+*.jks

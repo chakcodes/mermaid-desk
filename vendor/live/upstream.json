@@ -1,0 +1,11 @@
+{
+  "commit": "d65e919b59f2e96d54a4511d03059152122cdc83",
+  "version": "2.0.67",
+  "dependencies": {
+    "mermaid": "^12.4.1",
+    "@mermaid-js/examples": "^2.1.0",
+    "@mermaid-js/layout-tidy-tree": "^1.0.1",
+    "@mermaid-js/mermaid-zenuml": "^1.0.1",
+    "monaco-editor": "0.58.0"
+  }
+}

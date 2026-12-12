@@ -1,0 +1,40 @@
+name: Desktop offline checks
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  packaged:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm run upstream:check
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: node scripts/package.mjs
+      - if: runner.os == 'macOS'
+        run: |
+          export PACKAGED_APP="$PWD/release/Mermaid Desk.app/Contents/MacOS/Mermaid Desk"
+          node tests/desktop.mjs
+          node tests/edit-stability.mjs
+      - if: runner.os == 'Linux'
+        run: |
+          tar -xzf release/Mermaid-Desk-Linux-x64.tar.gz -C release
+          PACKAGED_APP="$PWD/release/mermaid-desk/mermaid-desk" xvfb-run -a node tests/desktop.mjs
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive -Path release/Mermaid-Desk-Windows-x64.zip -DestinationPath release
+          $env:PACKAGED_APP = (Resolve-Path 'release/Mermaid Desk/Mermaid Desk.exe').Path
+          node tests/desktop.mjs

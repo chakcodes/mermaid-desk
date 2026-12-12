@@ -1,0 +1,5 @@
+[submodule "mermaid-live-editor"]
+	path = upstream/mermaid-live-editor
+	url = https://github.com/mermaid-js/mermaid-live-editor.git
+	branch = develop
+	shallow = true

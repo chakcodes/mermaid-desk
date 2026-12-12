@@ -1,0 +1,37 @@
+name: Sync Mermaid Live Editor
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Only copy upstream blobs and apply local patches. Never run the new
+      # upstream sources in this job with repository write permissions.
+      - name: Prepare and check the candidate
+        run: |
+          npm run upstream:sync
+          npm run upstream:check
+          git add -- upstream/mermaid-live-editor vendor/live
+      - name: Publish changed files on a review branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --cached --quiet; then
+            echo "Already up to date." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          revision=$(git -C upstream/mermaid-live-editor rev-parse --short=12 HEAD)
+          branch="sync/mermaid-live-$revision-$GITHUB_RUN_ID"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Sync Mermaid Live Editor at $revision"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+          echo "[Review changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch)" >> "$GITHUB_STEP_SUMMARY"

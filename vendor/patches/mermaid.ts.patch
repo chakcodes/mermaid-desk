@@ -1,0 +1,19 @@
+--- a/mermaid.ts
++++ b/mermaid.ts
+@@ -12,13 +12,14 @@
+ export const render = async (
+   config: MermaidConfig,
+   code: string,
+-  id: string
++  id: string,
++  container: HTMLElement
+ ): Promise<RenderResult> => {
+   await init;
+ 
+   // Should be able to call this multiple times without any issues.
+   mermaid.initialize(config);
+-  return await mermaid.render(id, code);
++  return await mermaid.render(id, code, container);
+ };
+ 
+ export const parse = async (code: string) => {

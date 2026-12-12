@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Mermaid Desk</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar">
+  <div class="brand"><!--LOGO--><span>Mermaid Desk</span></div>
+  <div class="tools files">
+    <button id="new" title="新建文档" aria-label="新建文档"><i data-lucide="file-plus-2"></i><span>新建</span></button>
+    <button id="open" title="打开文件" aria-label="打开文件"><i data-lucide="folder-open"></i><span>打开</span></button>
+    <button id="save" title="保存文件" aria-label="保存文件"><i data-lucide="save"></i><span>保存</span></button>
+  </div>
+  <button id="document" title="文件选项" aria-label="文件选项" data-menu="fileMenu"><span id="filename">未命名.mmd</span><span id="dirty" hidden></span><i data-lucide="chevron-down"></i></button>
+  <div class="tools end">
+    <button id="history" class="icon" title="本地历史" aria-label="本地历史"><i data-lucide="history"></i></button>
+    <button id="mode" class="icon" title="切换明暗模式" aria-label="切换明暗模式"><i data-lucide="moon"></i><i data-lucide="sun"></i></button>
+    <button id="export" class="primary" data-menu="exportMenu"><i data-lucide="download"></i>导出<i data-lucide="chevron-down"></i></button>
+  </div>
+</header>
+<div class="phone">
+  <button id="phoneCode" class="active">代码</button><button id="phoneView">预览</button>
+  <button id="phoneHistory" aria-label="本地历史"><i data-lucide="history"></i></button>
+  <button id="phoneMode" aria-label="切换明暗模式"><i data-lucide="moon"></i></button>
+</div>
+<main>
+  <section id="source">
+    <div class="strip">
+      <h2><i data-lucide="code-xml"></i>代码</h2>
+      <button id="samples"><i data-lucide="layout-grid"></i>示例库</button>
+      <div class="tools end">
+        <button class="icon" id="undo" title="撤销" aria-label="撤销"><i data-lucide="undo-2"></i></button>
+        <button class="icon" id="redo" title="重做" aria-label="重做"><i data-lucide="redo-2"></i></button>
+        <span class="rule"></span>
+        <button class="icon" id="copyCode" title="复制代码" aria-label="复制代码"><i data-lucide="copy"></i></button>
+      </div>
+    </div>
+    <div id="editor"></div>
+    <div id="error" hidden role="alert"><b id="problem"></b><pre id="detail"></pre></div>
+  </section>
+  <div id="split" role="separator" aria-label="调整代码区宽度" aria-orientation="vertical" tabindex="0"></div>
+  <section id="view">
+    <div class="strip">
+      <h2><i data-lucide="panels-top-left"></i>预览</h2>
+      <span id="kind"></span>
+      <div class="tools end">
+        <button id="palette" data-menu="themeMenu"><i data-lucide="palette"></i><span id="themeName">主题</span><i data-lucide="chevron-down"></i></button>
+        <button id="dots" class="icon" aria-pressed="true" title="点阵网格" aria-label="点阵网格"><i data-lucide="grid-3x3"></i></button>
+        <button id="copyImage" class="icon" title="复制图片" aria-label="复制图片"><i data-lucide="image-plus"></i></button>
+        <span class="rule"></span>
+        <button id="expand" class="icon" title="切换专注预览" aria-label="切换专注预览"><i data-lucide="maximize"></i><i data-lucide="minimize"></i></button>
+      </div>
+    </div>
+    <div id="canvas" class="grid">
+      <div id="drawing"></div>
+      <div id="empty">正在载入编辑器…</div>
+      <div id="stale" hidden>代码有误，保留上次预览</div>
+      <div id="zoom" class="tools">
+        <button class="icon" id="minus" title="缩小" aria-label="缩小"><i data-lucide="minus"></i></button>
+        <button id="percent" title="恢复至 100%">100%</button>
+        <button class="icon" id="plus" title="放大" aria-label="放大"><i data-lucide="plus"></i></button>
+        <span class="rule"></span>
+        <button class="icon" id="fit" title="适应画布" aria-label="适应画布"><i data-lucide="scan"></i></button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><span id="state" role="status">正在加载</span><span class="rule"></span><span id="counts"></span><span id="draft"></span><span id="engine"></span></footer>
+<div class="pop" id="fileMenu" hidden>
+ <button id="saveAs"><i data-lucide="save-all"></i>另存为…</button>
+ <button id="linkImport"><i data-lucide="link"></i>导入分享链接</button>
+ <button id="about"><i data-lucide="info"></i>关于与许可</button>
+</div>
+<div class="pop" id="exportMenu" hidden>
+ <button id="svg"><i data-lucide="file-image"></i>SVG 矢量图</button>
+ <button id="png"><i data-lucide="image"></i>PNG 高清图片</button>
+ <button id="mmd"><i data-lucide="file-code-2"></i>Mermaid 源文件</button>
+</div>
+<div class="pop" id="themeMenu" hidden></div>
+<dialog id="modal">
+ <div class="dialog-heading"><h3></h3><button id="dismiss" class="icon" title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div>
+ <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="mermaid-measure" aria-hidden="true" inert></div>
+<!--NOTICES-->
+<script src="app.js"></script>
+</body>
+</html>

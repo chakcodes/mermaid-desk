@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+    "strict": true, "skipLibCheck": true, "resolveJsonModule": true,
+    "allowImportingTsExtensions": true, "noEmit": true, "types": [],
+    "lib": ["DOM", "DOM.Iterable", "ES2023"]
+  },
+  "include": ["web", "vendor/live"]
+}

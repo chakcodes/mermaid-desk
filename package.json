@@ -1,0 +1,52 @@
+{
+  "name": "mermaid-desk",
+  "productName": "Mermaid Desk",
+  "version": "0.1.0",
+  "description": "Local Mermaid diagram editor",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "upstream:check": "node scripts/upstream.mjs check",
+    "upstream:sync": "node scripts/upstream.mjs sync",
+    "check": "tsc --noEmit",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test desktop/*.test.cjs tests/*.test.mjs harmony/tests/*.test.mjs",
+    "test:ui": "node tests/ui.mjs",
+    "test:desktop": "node tests/desktop.mjs",
+    "test:stability": "node tests/edit-stability.mjs",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.18.0",
+    "@codemirror/commands": "^6.8.0",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.37.0",
+    "@electron/asar": "4.3.4",
+    "@electron/packager": "^19.0.0",
+    "@fortawesome/fontawesome-free": "7.3.1",
+    "@lezer/highlight": "^1.2.0",
+    "@mermaid-js/examples": "2.1.0",
+    "@mermaid-js/layout-tidy-tree": "1.0.1",
+    "@mermaid-js/mermaid-zenuml": "1.0.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "codemirror": "^6.0.2",
+    "electron": "45.7.0",
+    "esbuild": "0.28.2",
+    "fflate": "^0.8.2",
+    "lucide": "1.91.0",
+    "mermaid": "12.4.1",
+    "monaco-editor": "0.58.0",
+    "playwright": "^1.65.1",
+    "png-to-ico": "^3.0.1",
+    "prettier": "3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@electron/packager": {
+      "extract-zip": "npm:@electron-internal/extract-zip@1.0.11"
+    }
+  }
+}
